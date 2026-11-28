@@ -4,6 +4,7 @@ Web app (PWA) para conductores de apps (Uber, DiDi, Cabify, inDrive): registrá 
 
 - Ganancia neta por día, semana, mes o total, y por hora, por km y por día.
 - **Nafta de trabajo vs. personal**: con el rendimiento del auto (km/l) y el precio del litro, calcula la nafta de cada jornada según los km de trabajo y la separa de lo que cargaste en el tanque.
+- **Otros gastos** por categoría (lavado, mantenimiento, apps y suscripciones, otro), que se restan de la ganancia del período.
 - Desgaste por km opcional (service, cubiertas, aceite).
 - Funciona sin internet y se instala como app.
 - Los datos quedan en el celular. Desde Ajustes → *Hacer copia de seguridad* se exporta un `.json` que se puede mandar por WhatsApp y restaurar después.

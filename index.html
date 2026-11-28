@@ -100,6 +100,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .bars-x{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:-6px;font-size:11px;color:var(--muted);text-align:center}
 .bars-note{font-size:13px;color:var(--muted)}
 
+.cats{display:flex;flex-direction:column;gap:8px}
+.catrow{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;font-size:14px}
+.catrow .track{grid-column:1 / -1;height:6px}
+.catrow .track i{background:var(--bad);opacity:.75}
+.xtotal{display:flex;justify-content:space-between;align-items:baseline}
+.xtotal .v{font-family:var(--font-display);font-weight:700;font-size:28px;color:var(--bad)}
+.xtotal .k{font-size:14px;color:var(--muted)}
 .apps{display:flex;flex-direction:column;gap:10px}
 .approw{display:grid;grid-template-columns:80px 1fr auto;gap:10px;align-items:center;font-size:14px}
 .track{height:8px;border-radius:999px;background:var(--bg);overflow:hidden}
@@ -195,6 +202,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
     <div id="fuelBody"></div>
   </section>
 
+  <section class="card" aria-labelledby="xTitle">
+    <div class="card-h"><h2 id="xTitle">Otros gastos</h2><button class="smallbtn" type="button" id="btnGasto">+ Gasto</button></div>
+    <div id="xBody"></div>
+  </section>
+
   <section class="card">
     <h2>Últimos 14 días</h2>
     <div class="bars" id="bars"></div>
@@ -228,7 +240,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
       <div class="field"><label for="fPropinas">Propinas / bonos ($)</label><input id="fPropinas" inputmode="decimal" autocomplete="off" placeholder="0"></div>
       <div class="field"><label for="fKm">Km de trabajo</label><input id="fKm" inputmode="decimal" autocomplete="off" placeholder="0"></div>
       <div class="field"><label for="fHoras">Horas</label><input id="fHoras" inputmode="decimal" autocomplete="off" placeholder="Ej: 7,5"></div>
-      <div class="field"><label for="fOtros">Otros gastos ($)</label><input id="fOtros" inputmode="decimal" autocomplete="off" placeholder="Peajes, lavado…"></div>
+      <div class="field"><label for="fOtros">Peajes y estacionamiento ($)</label><input id="fOtros" inputmode="decimal" autocomplete="off" placeholder="0"></div>
       <div class="field" id="combWrap"><label for="fComb">Nafta ($)</label><input id="fComb" inputmode="decimal" autocomplete="off" placeholder="0"></div>
     </div>
     <div class="hint" id="kmHint">Km de trabajo: anotá el cuentakilómetros al conectarte y al desconectarte, así entran los km entre viajes.</div>
@@ -265,6 +277,27 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
   </form>
 </div>
 
+<!-- Hoja: otro gasto -->
+<div class="scrim" id="sheetGasto" role="dialog" aria-modal="true" aria-labelledby="gastoTitle">
+  <form class="sheet" id="gastoForm" novalidate>
+    <div class="grab" aria-hidden="true"></div>
+    <h3 id="gastoTitle">Otro gasto</h3>
+    <p class="help" style="margin:0">Lavados, service, cubiertas, apps que usás para trabajar. Se resta de tu ganancia del período en que lo cargues.</p>
+    <div class="field"><label>Tipo</label><div class="appchips" id="catChips"></div></div>
+    <div class="grid2">
+      <div class="field"><label for="gMonto">Monto ($)</label><input id="gMonto" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+      <div class="field"><label for="gFecha">Fecha</label><input id="gFecha" type="date"></div>
+    </div>
+    <div class="field"><label for="gNota">Detalle (opcional)</label><input id="gNota" type="text" autocomplete="off" maxlength="60" placeholder="Ej: cambio de aceite, plan de datos"></div>
+    <div class="err" id="gastoErr"></div>
+    <div class="row-actions">
+      <button class="btn" type="button" data-close>Cancelar</button>
+      <button class="btn primary" type="submit" id="btnGastoSave">Guardar</button>
+    </div>
+    <button class="btn danger" type="button" id="btnGastoDelete" hidden>Borrar gasto</button>
+  </form>
+</div>
+
 <!-- Hoja: ajustes -->
 <div class="scrim" id="sheetSettings" role="dialog" aria-modal="true" aria-labelledby="setTitle">
   <form class="sheet" id="setForm" novalidate>
@@ -291,7 +324,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
     <button class="btn primary" type="button" id="btnBackup">Hacer copia de seguridad</button>
     <button class="btn" type="button" id="btnRestore">Restaurar una copia</button>
     <input type="file" id="fileRestore" accept="application/json,.json" hidden>
-    <button class="btn" type="button" id="btnCopy">Copiar jornadas como planilla (CSV)</button>
+    <button class="btn" type="button" id="btnCopy">Copiar todo como planilla (CSV)</button>
     <div class="help" id="installHelp">
       <b>Instalala en tu celu:</b><br>
       Android: abrí el link en Chrome → menú ⋮ → <b>Instalar app</b> (o <b>Agregar a la pantalla principal</b>).<br>
@@ -307,7 +340,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 (function(){
   "use strict";
   var APPS = ["Uber","DiDi","Cabify","inDrive","Otra"];
-  var state = { shifts: [], cargas: [], cfg: {desgasteKm:0, kmPorLitro:0, precioLitro:0}, period: "mes", editingId: null, cargaId: null, app: "Uber" };
+  var CATS = [{k:"lavado",l:"Lavado"},{k:"mantenimiento",l:"Mantenimiento"},{k:"apps",l:"Apps y suscripciones"},{k:"otro",l:"Otro"}];
+  var CATL = {}; CATS.forEach(function(c){ CATL[c.k]=c.l; });
+  var state = { shifts: [], cargas: [], gastos: [], gastoId: null, cat: "lavado", cfg: {desgasteKm:0, kmPorLitro:0, precioLitro:0}, period: "mes", editingId: null, cargaId: null, app: "Uber" };
   var colJ = null, colC = null;
 
   var $ = function(id){ return document.getElementById(id); };
@@ -418,6 +453,34 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
     }
   }
 
+  function renderExtras(extras, total){
+    var body = $("xBody"); body.innerHTML = "";
+    if(!extras.length){
+      body.appendChild(el("div","empty-state", state.gastos.length ? "No cargaste otros gastos " + PLABEL[state.period] + "." : "Anotá acá lavados, service, cubiertas o las apps que pagás para trabajar."));
+      return;
+    }
+    var tot = el("div","xtotal"); tot.appendChild(el("span","k","Total " + PLABEL[state.period])); tot.appendChild(el("span","v num", fm(total))); body.appendChild(tot);
+    var byCat = {}; extras.forEach(function(g){ var k = CATL[g.categoria] ? g.categoria : "otro"; byCat[k]=(byCat[k]||0)+(g.monto||0); });
+    var cats = el("div","cats");
+    var max = Math.max.apply(null, Object.keys(byCat).map(function(k){ return byCat[k]; }).concat([1]));
+    CATS.filter(function(c){ return byCat[c.k]; }).sort(function(a,b){ return byCat[b.k]-byCat[a.k]; }).forEach(function(c){
+      var r = el("div","catrow"); r.appendChild(el("span",null,c.l)); r.appendChild(el("span","num",fm(byCat[c.k])));
+      var tr = el("div","track"); var i = el("i"); i.style.width = (byCat[c.k]/max*100)+"%"; tr.appendChild(i); r.appendChild(tr);
+      cats.appendChild(r);
+    });
+    body.appendChild(cats);
+    var list = el("div","loads");
+    extras.slice().sort(byDateDesc).slice(0,8).forEach(function(g){
+      var d = fromIso(g.fecha);
+      var r = el("button","load"); r.type="button";
+      r.appendChild(el("span","num", DOW[d.getDay()]+" "+d.getDate()+" "+MON[d.getMonth()]+" · "+(g.nota || CATL[g.categoria] || "Otro")));
+      r.appendChild(el("span","num m", fm(g.monto)));
+      r.addEventListener("click", function(){ openGasto(g); });
+      list.appendChild(r);
+    });
+    body.appendChild(list);
+  }
+
   function render(){
     var p = state.period;
     var rows = state.shifts.filter(function(s){ return inPeriod(s.fecha,p); });
@@ -427,6 +490,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
       t.bruto+=c.bruto; t.gastos+=c.gastos; t.neta+=c.neta; t.km+=s.km||0; t.horas+=s.horas||0;
       dias[s.fecha]=1; var a = s.app||"Otra"; byApp[a]=(byApp[a]||0)+c.neta;
     });
+    var extras = state.gastos.filter(function(g){ return inPeriod(g.fecha,p); });
+    var xTot = extras.reduce(function(a,g){ return a+(g.monto||0); },0);
+    t.gastos += xTot; t.neta -= xTot;
     var nd = Object.keys(dias).length;
     $("heroLabel").textContent = "Ganancia neta · " + PLABEL[p];
     $("heroDays").textContent = nd ? (nd + (nd===1?" día":" días") + " · " + fmNum(t.horas,1) + " h") : "";
@@ -438,6 +504,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
     $("stDia").textContent = nd>0 ? fm(t.neta/nd) : "–";
 
     renderFuel(rows);
+    renderExtras(extras, xTot);
 
     // 14 días
     var today = new Date(); today.setHours(0,0,0,0);
@@ -594,6 +661,41 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
     remove(colC, "cargas", state.cargaId).then(function(){ closeSheets(); toast("Carga borrada"); }).catch(function(err){ $("cargaErr").textContent = errMsg(err); });
   });
 
+  // Otros gastos
+  function buildCatChips(){
+    var w = $("catChips"); w.innerHTML = "";
+    CATS.forEach(function(c){
+      var b = el("button","chip",c.l); b.type="button"; b.setAttribute("aria-pressed", String(c.k===state.cat));
+      b.addEventListener("click", function(){ state.cat=c.k; buildCatChips(); });
+      w.appendChild(b);
+    });
+  }
+  var armedG = false;
+  function openGasto(g){
+    state.gastoId = g ? g.id : null;
+    $("gastoTitle").textContent = g ? "Editar gasto" : "Otro gasto";
+    state.cat = g ? (CATL[g.categoria] ? g.categoria : "otro") : (state.lastCat || "lavado");
+    $("gMonto").value = g ? toField(g.monto) : ""; $("gFecha").value = g ? g.fecha : iso(new Date()); $("gNota").value = g ? (g.nota||"") : "";
+    $("btnGastoDelete").hidden = !g; armedG=false; $("btnGastoDelete").classList.remove("armed"); $("btnGastoDelete").textContent="Borrar gasto";
+    $("gastoErr").textContent=""; buildCatChips(); openSheet("sheetGasto");
+  }
+  $("btnGasto").addEventListener("click", function(){ openGasto(null); });
+  $("gastoForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var m = parseNum($("gMonto").value), f = $("gFecha").value, n = $("gNota").value.trim().slice(0,60);
+    if(isNaN(m)||m<=0){ $("gastoErr").textContent="Poné cuánto pagaste, por ejemplo 8000."; $("gMonto").focus(); return; }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(f)){ $("gastoErr").textContent="Elegí la fecha del gasto."; return; }
+    var existing = state.gastoId ? state.gastos.find(function(x){ return x.id===state.gastoId; }) : null;
+    var data = {fecha:f, categoria:state.cat, monto:m, nota:n, creado: existing && existing.creado ? existing.creado : Date.now()};
+    state.lastCat = state.cat;
+    save(null, "gastos", state.gastoId, data).then(function(){ closeSheets(); toast(existing ? "Gasto actualizado" : "Gasto guardado"); })
+      .catch(function(err){ $("gastoErr").textContent = errMsg(err); });
+  });
+  $("btnGastoDelete").addEventListener("click", function(){
+    if(!armedG){ armedG=true; this.classList.add("armed"); this.textContent="Tocá de nuevo para borrar"; return; }
+    remove(null, "gastos", state.gastoId).then(function(){ closeSheets(); toast("Gasto borrado"); }).catch(function(err){ $("gastoErr").textContent = errMsg(err); });
+  });
+
   // Ajustes
   function updateCostHint(){
     var r = parseNum($("sKmL").value), pl = parseNum($("sPrecio").value);
@@ -622,6 +724,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
       var c = calc(s);
       lines.push([s.fecha,s.app,s.cobrado||0,s.propinas||0,s.km||0,s.horas||0,Math.round(c.nafta),s.otros||0,Math.round((s.km||0)*(state.cfg.desgasteKm||0)),Math.round(c.neta)].join(","));
     });
+    if(state.gastos.length){
+      lines.push("", "Fecha,Tipo,Detalle,Monto");
+      state.gastos.slice().sort(function(a,b){ return a.fecha<b.fecha?-1:1; }).forEach(function(g){
+        lines.push([g.fecha, CATL[g.categoria]||"Otro", '"'+String(g.nota||"").replace(/"/g,'""')+'"', g.monto||0].join(","));
+      });
+    }
     try{ navigator.clipboard.writeText(lines.join("\n")).then(function(){ toast("Copiado. Pegalo en una planilla."); }, function(){ toast("No se pudo copiar en este navegador."); }); }
     catch(_){ toast("No se pudo copiar en este navegador."); }
   });
@@ -647,10 +755,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
   var LS_KEY = "misviajes.v2", LS_BACKUP = "misviajes.lastBackup";
   function localLoad(){
     try{ var o = JSON.parse(localStorage.getItem(LS_KEY)||"null");
-      if(o){ state.shifts=o.shifts||[]; state.cargas=o.cargas||[]; state.cfg=Object.assign({desgasteKm:0,kmPorLitro:0,precioLitro:0}, o.cfg||{}); } }catch(_){}
+      if(o){ state.shifts=o.shifts||[]; state.cargas=o.cargas||[]; state.gastos=o.gastos||[]; state.cfg=Object.assign({desgasteKm:0,kmPorLitro:0,precioLitro:0}, o.cfg||{}); } }catch(_){}
   }
   function localSave(){
-    try{ localStorage.setItem(LS_KEY, JSON.stringify({shifts:state.shifts, cargas:state.cargas, cfg:state.cfg})); return true; }
+    try{ localStorage.setItem(LS_KEY, JSON.stringify({shifts:state.shifts, cargas:state.cargas, gastos:state.gastos, cfg:state.cfg})); return true; }
     catch(_){ return false; }
   }
   function commit(){
@@ -670,7 +778,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
   // ---------- Copia de seguridad ----------
   function lastBackup(){ try{ return +localStorage.getItem(LS_BACKUP)||0; }catch(_){ return 0; } }
   function renderBackupInfo(){
-    var lb = lastBackup(); var n = state.shifts.length + state.cargas.length;
+    var lb = lastBackup(); var n = state.shifts.length + state.cargas.length + state.gastos.length;
     var info = "Tus datos se guardan en este celular. ";
     if(lb){ var d = new Date(lb); info += "Última copia: " + d.getDate()+" "+MON[d.getMonth()]+" "+d.getFullYear()+"."; }
     else info += "Todavía no hiciste ninguna copia de seguridad.";
@@ -679,7 +787,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
     setStatus(n>=3 && days>14 ? "Hace rato que no hacés una copia de seguridad. Andá a Ajustes → Hacer copia de seguridad." : "");
   }
   $("btnBackup").addEventListener("click", function(){
-    var data = {app:"mis-viajes", version:2, exportado:new Date().toISOString(), shifts:state.shifts, cargas:state.cargas, cfg:state.cfg};
+    var data = {app:"mis-viajes", version:3, exportado:new Date().toISOString(), shifts:state.shifts, cargas:state.cargas, gastos:state.gastos, cfg:state.cfg};
     var name = "mis-viajes-" + iso(new Date()) + ".json";
     var blob = new Blob([JSON.stringify(data)], {type:"application/json"});
     function mark(){ try{ localStorage.setItem(LS_BACKUP, String(Date.now())); }catch(_){} renderBackupInfo(); }
@@ -704,10 +812,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
       if(!o || o.app!=="mis-viajes" || !Array.isArray(o.shifts)){ $("setErr").textContent = "Ese archivo no es una copia de Mis Viajes."; return; }
       // Se suma a lo que ya hay: lo de la copia reemplaza solo los registros con el mismo id.
       function merge(cur, inc){ var m = {}; cur.forEach(function(x){ m[x.id]=x; }); (inc||[]).forEach(function(x){ if(x && x.id && x.fecha) m[x.id]=x; }); return Object.keys(m).map(function(k){ return m[k]; }); }
-      var before = state.shifts.length + state.cargas.length;
-      state.shifts = merge(state.shifts, o.shifts); state.cargas = merge(state.cargas, o.cargas);
+      var before = state.shifts.length + state.cargas.length + state.gastos.length;
+      state.shifts = merge(state.shifts, o.shifts); state.cargas = merge(state.cargas, o.cargas); state.gastos = merge(state.gastos, o.gastos);
       if(o.cfg && !state.cfg.kmPorLitro && !state.cfg.precioLitro && !state.cfg.desgasteKm) state.cfg = Object.assign(state.cfg, o.cfg);
-      var added = state.shifts.length + state.cargas.length - before;
+      var added = state.shifts.length + state.cargas.length + state.gastos.length - before;
       commit().then(function(){ closeSheets(); toast("Copia restaurada" + (added>0 ? ": " + added + " registros nuevos." : ".")); })
         .catch(function(){ $("setErr").textContent = "No hay lugar para guardar en este celular."; });
     };

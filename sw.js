@@ -1,6 +1,6 @@
 // Mis Viajes: deja la app disponible sin internet.
 // Subí el número de CACHE cuando cambies archivos para que el celu tome la versión nueva.
-const CACHE = "mis-viajes-v1";
+const CACHE = "mis-viajes-v2";
 const ASSETS = [
   "./",
   "./index.html",
